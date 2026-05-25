@@ -5,6 +5,10 @@
  *
  * States (design.md D6):
  *   IDLE | WARP_STREAK | DRIFT_BACK | FINAL_APPROACH | PIXEL_WIPE | LANDED
+ *
+ * Reduced-motion path (prefers-reduced-motion: reduce):
+ *   IDLE → (any tick) → IDLE (no warp)
+ *   IDLE → (final tick) → CROSSFADE (200ms fade, no confetti) → LANDED
  */
 
 export type CosmicPhase =
@@ -13,6 +17,7 @@ export type CosmicPhase =
   | "DRIFT_BACK"
   | "FINAL_APPROACH"
   | "PIXEL_WIPE"
+  | "CROSSFADE"
   | "LANDED";
 
 export interface CosmicState {
@@ -68,15 +73,17 @@ export function initialCosmicState(
 /**
  * Pure state-machine reducer.
  *
- * @param state     Current state
- * @param event     Incoming event
- * @param celebrated  The in-memory set of already-celebrated filepaths (read-only here;
- *                  callers must mutate it when WIPE_END or FILE_CHANGE to complete file)
+ * @param state                Current state
+ * @param event                Incoming event
+ * @param celebrated           The in-memory set of already-celebrated filepaths (read-only here;
+ *                             callers must mutate it when WIPE_END or FILE_CHANGE to complete file)
+ * @param prefersReducedMotion When true, skip animation phases and use instant/fade transitions.
  */
 export function cosmicReducer(
   state: CosmicState,
   event: CosmicEvent,
   celebrated: Set<string>,
+  prefersReducedMotion = false,
 ): CosmicState {
   const { phase, filepath } = state;
 
@@ -85,6 +92,15 @@ export function cosmicReducer(
       const prog = event.progress;
       const final = isComplete(prog);
       const alreadyCelebrated = celebrated.has(filepath);
+
+      if (prefersReducedMotion) {
+        if (final && !alreadyCelebrated) {
+          // Reduced-motion final tick: skip FINAL_APPROACH + PIXEL_WIPE, use 200ms crossfade
+          return { ...state, phase: "CROSSFADE", progress: prog, fromAnimation: false };
+        }
+        // Non-final tick: snap planet position in place, no warp
+        return { ...state, phase: "IDLE", progress: prog };
+      }
 
       if (final && !alreadyCelebrated) {
         // Final tick — begin landing sequence
@@ -122,6 +138,10 @@ export function cosmicReducer(
       if (phase === "PIXEL_WIPE") {
         // fromAnimation = true → confetti should fire
         return { ...state, phase: "LANDED", fromAnimation: true };
+      }
+      if (phase === "CROSSFADE") {
+        // Reduced-motion crossfade complete → LANDED, no confetti
+        return { ...state, phase: "LANDED", fromAnimation: false };
       }
       return state;
     }

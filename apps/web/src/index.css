@@ -137,6 +137,16 @@
   }
 }
 
+/* Cosmic backdrop — reduced-motion crossfade (200ms fade-to-black) */
+@keyframes cosmic-crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* NASA cosmic backdrop — subtle radial darken under the prose column for text contrast */
 .nasa-editor-container .cosmic-prose-vignette {
   position: absolute;

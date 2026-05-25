@@ -267,3 +267,200 @@ describe("CosmicBackdrop", () => {
     });
   });
 });
+
+// ─── prefers-reduced-motion ────────────────────────────────────────────────────
+
+function mockReducedMotion(matches: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+describe("CosmicBackdrop prefers-reduced-motion", () => {
+  beforeEach(() => {
+    setupRafMock();
+    mockReducedMotion(true);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("(a) ticking a non-final box stays in IDLE — no WARP_STREAK phase", async () => {
+    const { rerender, container } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 0, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    const canvas = container.querySelector("canvas");
+    // Must NOT enter WARP_STREAK when reduced-motion is on
+    expect(canvas?.dataset.phase).not.toBe("WARP_STREAK");
+    expect(canvas?.dataset.phase).toBe("IDLE");
+  });
+
+  it("(b) completing the file shows cross-fade element, not pixel-wipe", async () => {
+    const { rerender } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 2, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 3, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    // Pixel-wipe must NOT appear in reduced-motion
+    expect(screen.queryByTestId("cosmic-pixel-wipe")).toBeNull();
+    // Cross-fade overlay should appear instead
+    expect(screen.queryByTestId("cosmic-crossfade")).not.toBeNull();
+  });
+
+  it("(c) no confetti spawns in reduced-motion mode after landing", async () => {
+    const { rerender } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 2, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    // Complete the file — should land without confetti
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 3, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    // Flush several frames; rAF should NOT keep running for confetti animation
+    flushRaf(5);
+    expect(rafCallbacks.size).toBe(0);
+  });
+
+  it("(d) live toggle of media query updates behavior without reload", async () => {
+    // Start with reduced-motion = false
+    mockReducedMotion(false);
+    const listeners: Array<(e: MediaQueryListEvent) => void> = [];
+
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn((_type: string, handler: (e: MediaQueryListEvent) => void) => {
+          if (query === "(prefers-reduced-motion: reduce)") listeners.push(handler);
+        }),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const { rerender, container } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 0, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    // Tick while not reduced — should go WARP_STREAK
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.dataset.phase).toBe("WARP_STREAK");
+
+    // Now fire the media query change event (reduced-motion = true)
+    await act(async () => {
+      for (const handler of listeners) {
+        handler({
+          matches: true,
+          media: "(prefers-reduced-motion: reduce)",
+        } as MediaQueryListEvent);
+      }
+    });
+
+    // Let warp complete
+    flushRaf(10);
+
+    // Next tick should skip WARP_STREAK
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 2, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+    expect(canvas?.dataset.phase).toBe("IDLE");
+  });
+});

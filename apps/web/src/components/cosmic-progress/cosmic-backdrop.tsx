@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { spawnConfetti, stepConfetti, type Particle } from "@/lib/cosmic-progress/confetti";
 import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
 import { initStars, stepStar, type Star } from "@/lib/cosmic-progress/star-field";
@@ -8,6 +9,7 @@ import {
   initialCosmicState,
   type CosmicState,
 } from "@/lib/cosmic-progress/state-machine";
+import { CosmicCrossfade } from "./cosmic-crossfade";
 import { LandedVista } from "./landed-vista";
 import { PixelWipe } from "./pixel-wipe";
 
@@ -65,10 +67,15 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
   // The celebrated set lives here — never serialized, never persisted
   const celebratedRef = useRef<Set<string>>(new Set());
 
-  // State machine via useReducer
+  // Live prefers-reduced-motion subscription
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const prefersReducedMotionRef = useRef(prefersReducedMotion);
+  prefersReducedMotionRef.current = prefersReducedMotion;
+
+  // State machine via useReducer — passes reducedMotion so transitions can branch
   const [cosmicState, dispatch] = useReducer(
     (state: CosmicState, action: Parameters<typeof cosmicReducer>[1]) =>
-      cosmicReducer(state, action, celebratedRef.current),
+      cosmicReducer(state, action, celebratedRef.current, prefersReducedMotionRef.current),
     undefined,
     () => initialCosmicState(filepath, progress, celebratedRef.current),
   );
@@ -177,9 +184,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
     } else if (phase === "FINAL_APPROACH") {
       const end = performance.now() + APPROACH_DURATION_MS;
       startLoop(end, () => dispatch({ type: "APPROACH_END" }));
-    } else if (phase === "PIXEL_WIPE") {
-      // Wipe is handled by the PixelWipe component; its onComplete dispatches WIPE_END
-      // Here we just draw a static frame
+    } else if (phase === "PIXEL_WIPE" || phase === "CROSSFADE") {
+      // Wipe / crossfade is handled by PixelWipe / CosmicCrossfade component;
+      // their onComplete dispatches WIPE_END. Here we just draw a static frame.
+      stopLoop();
       drawFrame(performance.now(), cosmicState);
     } else {
       stopLoop();
@@ -280,6 +288,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
       />
       <PixelWipe
         active={phase === "PIXEL_WIPE"}
+        onComplete={() => dispatch({ type: "WIPE_END" })}
+      />
+      <CosmicCrossfade
+        active={phase === "CROSSFADE"}
         onComplete={() => dispatch({ type: "WIPE_END" })}
       />
       {phase === "LANDED" && <LandedVista planetAttrs={hashPlanet(cosmicState.filepath)} />}
