@@ -30,7 +30,11 @@ describe("loadConfig", () => {
   it("merges file config with defaults", async () => {
     mockFileText.mockResolvedValue(JSON.stringify({ hotkey: "Alt+T" }));
     const config = await loadConfig("/path/to/config.json");
-    expect(config).toEqual({ hotkey: "Alt+T", scanlines: false });
+    expect(config).toEqual({
+      hotkey: "Alt+T",
+      scanlines: false,
+      cosmicProgress: { enabled: false, ambientDrift: true },
+    });
   });
 
   it("preserves defaults for missing keys in file", async () => {
@@ -75,6 +79,53 @@ describe("loadConfig", () => {
     mockFileText.mockResolvedValue(JSON.stringify({ scanlines: false }));
     const config = await loadConfig("/path/to/config.json");
     expect(config.scanlines).toBe(false);
+  });
+});
+
+describe("cosmicProgress config block", () => {
+  it("applies default cosmicProgress when block is missing from file", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ theme: "nasa" }));
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: false, ambientDrift: true });
+  });
+
+  it("partial block fills missing fields with defaults", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ cosmicProgress: { enabled: true } }));
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: true, ambientDrift: true });
+  });
+
+  it("preserves both fields when fully specified", async () => {
+    mockFileText.mockResolvedValue(
+      JSON.stringify({ cosmicProgress: { enabled: true, ambientDrift: false } }),
+    );
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: true, ambientDrift: false });
+  });
+
+  it("rejects malformed cosmicProgress (string) and uses defaults without throwing", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ cosmicProgress: "invalid" }));
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: false, ambientDrift: true });
+  });
+
+  it("rejects malformed cosmicProgress (array) and uses defaults without throwing", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ cosmicProgress: ["bad"] }));
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: false, ambientDrift: true });
+  });
+
+  it("rejects malformed cosmicProgress (null) and uses defaults without throwing", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ cosmicProgress: null }));
+    const config = await loadConfig("/path/to/config.json");
+    expect(config.cosmicProgress).toEqual({ enabled: false, ambientDrift: true });
+  });
+
+  it("coerces non-boolean enabled field to boolean default", async () => {
+    mockFileText.mockResolvedValue(JSON.stringify({ cosmicProgress: { enabled: "yes" } }));
+    const config = await loadConfig("/path/to/config.json");
+    // Non-boolean values should fall back to the default
+    expect(typeof config.cosmicProgress.enabled).toBe("boolean");
   });
 });
 
