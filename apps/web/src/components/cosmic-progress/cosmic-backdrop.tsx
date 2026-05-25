@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
 import { initStars, stepStar, type Star } from "@/lib/cosmic-progress/star-field";
+import {
+  cosmicReducer,
+  initialCosmicState,
+  type CosmicState,
+} from "@/lib/cosmic-progress/state-machine";
 
 export type CosmicTheme = "light" | "dark" | "nasa" | string;
 
@@ -15,6 +20,8 @@ export interface CosmicBackdropProps {
 
 /** Warp-streak burst duration in milliseconds */
 const WARP_DURATION_MS = 600;
+/** Final-approach zoom duration in milliseconds */
+const APPROACH_DURATION_MS = 1200;
 /** Number of stars in the field */
 const STAR_COUNT = 100;
 
@@ -29,7 +36,6 @@ export function CosmicBackdrop({
   theme,
   ambientDrift,
 }: CosmicBackdropProps) {
-  // Gate: only render in nasa theme with enabled flag
   if (theme !== "nasa" || !enabled) return null;
 
   return <CosmicCanvas filepath={filepath} progress={progress} ambientDrift={ambientDrift} />;
@@ -43,24 +49,29 @@ interface CosmicCanvasProps {
   ambientDrift: boolean;
 }
 
-type LocalState = "IDLE" | "WARP_STREAK";
-
-function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
+function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: CosmicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<Star[]>(initStars(STAR_COUNT));
-  const stateRef = useRef<LocalState>("IDLE");
   const rafRef = useRef<number | null>(null);
-  const warpEndRef = useRef<number>(0);
   const lastFrameRef = useRef<number>(0);
-  const prevCheckedRef = useRef<number>(progress.checked);
-  const progressRef = useRef(progress);
-  const filepathRef = useRef(filepath);
+  const prevProgressRef = useRef(progress);
 
-  // Keep refs current
-  progressRef.current = progress;
-  filepathRef.current = filepath;
+  // The celebrated set lives here — never serialized, never persisted
+  const celebratedRef = useRef<Set<string>>(new Set());
 
-  // Helper: stop rAF loop
+  // State machine via useReducer
+  const [cosmicState, dispatch] = useReducer(
+    (state: CosmicState, action: Parameters<typeof cosmicReducer>[1]) =>
+      cosmicReducer(state, action, celebratedRef.current),
+    undefined,
+    () => initialCosmicState(filepath, progress, celebratedRef.current),
+  );
+
+  // Keep a ref to the latest state for use in rAF callbacks
+  const cosmicStateRef = useRef(cosmicState);
+  cosmicStateRef.current = cosmicState;
+
+  // ─── Visibility pause ───────────────────────────────────────────────────────
   const stopLoop = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -68,8 +79,16 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
     }
   }, []);
 
-  // Draw one frame
-  const drawFrame = useCallback((now: number, isWarp: boolean) => {
+  useEffect(() => {
+    const handler = () => {
+      if (document.visibilityState === "hidden") stopLoop();
+    };
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, [stopLoop]);
+
+  // ─── Draw frame ─────────────────────────────────────────────────────────────
+  const drawFrame = useCallback((now: number, state: CosmicState) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -79,68 +98,104 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
 
-    // Deep black background
+    const isWarp = state.phase === "WARP_STREAK";
+    const isApproach = state.phase === "FINAL_APPROACH";
+
     ctx.fillStyle = "#000010";
     ctx.fillRect(0, 0, w, h);
 
     const dt = lastFrameRef.current ? now - lastFrameRef.current : 16;
     lastFrameRef.current = now;
 
-    // Step and draw stars
     const cx = w / 2;
     const cy = h / 2;
+
     starsRef.current = starsRef.current.map((star) => {
-      const next = stepStar(star, dt, isWarp);
-      drawStar(ctx, next, cx, cy, w, h, isWarp);
+      const next = stepStar(star, dt, isWarp || isApproach);
+      drawStar(ctx, next, cx, cy, w, h, isWarp || isApproach);
       return next;
     });
 
-    // Draw planet
-    drawPlanet(ctx, w, h, filepathRef.current, progressRef.current);
+    drawPlanet(ctx, w, h, state.filepath, state.progress, state.phase);
   }, []);
 
-  // rAF loop — runs only when WARP_STREAK
-  const startLoop = useCallback(() => {
-    if (rafRef.current !== null) return; // already running
+  // ─── rAF loop ───────────────────────────────────────────────────────────────
+  const startLoop = useCallback(
+    (endTime: number, onExpire: () => void) => {
+      if (rafRef.current !== null) return;
 
-    const tick = (now: number) => {
-      const isWarp = stateRef.current === "WARP_STREAK" && now < warpEndRef.current;
-      if (!isWarp && stateRef.current === "WARP_STREAK") {
-        stateRef.current = "IDLE";
-      }
+      const tick = (now: number) => {
+        const state = cosmicStateRef.current;
+        drawFrame(now, state);
 
-      drawFrame(now, isWarp);
+        if (now < endTime) {
+          rafRef.current = requestAnimationFrame(tick);
+        } else {
+          rafRef.current = null;
+          onExpire();
+        }
+      };
 
-      if (stateRef.current === "WARP_STREAK") {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        rafRef.current = null;
-        // Draw one final static frame
-        drawFrame(performance.now(), false);
-      }
-    };
+      rafRef.current = requestAnimationFrame(tick);
+    },
+    [drawFrame],
+  );
 
-    rafRef.current = requestAnimationFrame(tick);
-  }, [drawFrame]);
-
-  // Detect ticks (checked count increasing) → trigger warp
+  // ─── Respond to state machine phase changes ─────────────────────────────────
   useEffect(() => {
-    const prev = prevCheckedRef.current;
-    const curr = progress.checked;
-    prevCheckedRef.current = curr;
+    const phase = cosmicState.phase;
 
-    if (curr > prev && progress.total > 0) {
-      // New tick — start warp burst
-      stateRef.current = "WARP_STREAK";
-      warpEndRef.current = performance.now() + WARP_DURATION_MS;
-      startLoop();
+    if (phase === "WARP_STREAK") {
+      const end = performance.now() + WARP_DURATION_MS;
+      startLoop(end, () => dispatch({ type: "WARP_END" }));
+    } else if (phase === "FINAL_APPROACH") {
+      const end = performance.now() + APPROACH_DURATION_MS;
+      startLoop(end, () => dispatch({ type: "APPROACH_END" }));
+    } else if (phase === "PIXEL_WIPE") {
+      // Wipe is handled by the PixelWipe component; its onComplete dispatches WIPE_END
+      // Here we just draw a static frame
+      drawFrame(performance.now(), cosmicState);
     } else {
-      // Just redraw statically at new distance (untick / add box)
-      drawFrame(performance.now(), false);
+      stopLoop();
+      drawFrame(performance.now(), cosmicState);
     }
-  }, [progress, startLoop, drawFrame]);
+  }, [cosmicState.phase, cosmicState, startLoop, stopLoop, drawFrame]);
 
-  // Canvas sizing + initial draw on mount and filepath change
+  // ─── Sync external progress + filepath changes to state machine ─────────────
+  useEffect(() => {
+    const prev = prevProgressRef.current;
+    const curr = progress;
+    prevProgressRef.current = curr;
+
+    // Filepath changed
+    if (filepath !== cosmicState.filepath) {
+      if (curr.total > 0 && curr.checked >= curr.total) {
+        // Opening a complete file — add to celebrated immediately
+        celebratedRef.current.add(filepath);
+      }
+      dispatch({ type: "FILE_CHANGE", filepath, progress: curr });
+      starsRef.current = initStars(STAR_COUNT);
+      return;
+    }
+
+    // Same file — check what changed
+    if (curr.checked > prev.checked) {
+      dispatch({ type: "TICK", progress: curr });
+    } else if (curr.checked < prev.checked) {
+      dispatch({ type: "UNTICK", progress: curr });
+    } else if (curr.total !== prev.total) {
+      dispatch({ type: "PROGRESS_CHANGED", progress: curr });
+    }
+  }, [filepath, progress, cosmicState.filepath]);
+
+  // ─── Track LANDED entry from animation → add to celebrated ─────────────────
+  useEffect(() => {
+    if (cosmicState.phase === "LANDED") {
+      celebratedRef.current.add(cosmicState.filepath);
+    }
+  }, [cosmicState.phase, cosmicState.filepath]);
+
+  // ─── Canvas sizing on mount / filepath change ────────────────────────────────
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -156,26 +211,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
     const ctx = canvas.getContext("2d");
     if (ctx) ctx.scale(dpr, dpr);
 
-    // Reset stars when file changes
-    starsRef.current = initStars(STAR_COUNT);
-    drawFrame(performance.now(), false);
-
     return stopLoop;
-  }, [filepath, stopLoop, drawFrame]);
+  }, [filepath, stopLoop]);
 
-  // Pause on visibility hidden
-  useEffect(() => {
-    const handler = () => {
-      if (document.visibilityState === "hidden") {
-        stopLoop();
-      }
-    };
-    document.addEventListener("visibilitychange", handler);
-    return () => document.removeEventListener("visibilitychange", handler);
-  }, [stopLoop]);
-
-  // Track ambientDrift for future use (full idle loop in slice 10)
-  const _ambientDrift = ambientDrift; // will be used in slice 10 polish
+  const { phase } = cosmicState;
 
   return (
     <div
@@ -192,15 +231,15 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
         ref={canvasRef}
         data-testid="cosmic-canvas"
         data-progress={`${progress.checked}/${progress.total}`}
+        data-phase={phase}
         style={{ display: "block", width: "100%", height: "100%" }}
       />
     </div>
   );
 }
 
-// ─── Drawing helpers ───────────────────────────────────────────────────────────
+// ─── Drawing helpers ──────────────────────────────────────────────────────────
 
-/** Draw a single star using perspective projection. */
 function drawStar(
   ctx: CanvasRenderingContext2D,
   star: Star,
@@ -210,15 +249,12 @@ function drawStar(
   h: number,
   isWarp: boolean,
 ) {
-  // Perspective project: screen pos = center + (x/z) * scale
   const scale = Math.min(w, h) * 0.6;
   const sx = cx + (star.x / star.z) * scale;
   const sy = cy + (star.y / star.z) * scale;
 
-  // Only draw if on-screen
   if (sx < -10 || sx > w + 10 || sy < -10 || sy > h + 10) return;
 
-  // Brightness increases as star approaches (z decreases)
   const brightness = Math.min(1, (1 - star.z) * 1.5 + 0.2);
   const alpha = Math.min(0.7, brightness);
   const dotSize = Math.max(0.5, (1 - star.z) * 2.5);
@@ -226,7 +262,6 @@ function drawStar(
   ctx.beginPath();
 
   if (isWarp && star.streakLength > 0) {
-    // Draw streak: line from current pos toward center (opposite direction of travel)
     const streakScale = star.streakLength * scale * 2;
     const dx = sx - cx;
     const dy = sy - cy;
@@ -236,7 +271,7 @@ function drawStar(
 
     const grad = ctx.createLinearGradient(sx, sy, sx - nx * streakScale, sy - ny * streakScale);
     grad.addColorStop(0, `rgba(200, 220, 255, ${alpha})`);
-    grad.addColorStop(1, `rgba(200, 220, 255, 0)`);
+    grad.addColorStop(1, "rgba(200, 220, 255, 0)");
     ctx.strokeStyle = grad;
     ctx.lineWidth = dotSize;
     ctx.moveTo(sx, sy);
@@ -249,19 +284,27 @@ function drawStar(
   }
 }
 
-/** Draw the planet circle at distance proportional to progress. */
 function drawPlanet(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   filepath: string,
   progress: { checked: number; total: number },
+  phase: string,
 ) {
   const { hue, size } = hashPlanet(filepath);
   const ratio = progress.checked / Math.max(progress.total, 1);
 
-  // FAR = 1.0, NEAR = 0.05 — distance lerp
-  const distance = 1.0 - ratio * (1.0 - 0.05);
+  let distance: number;
+  if (phase === "FINAL_APPROACH") {
+    // During final approach, planet zooms to near
+    distance = 0.05;
+  } else if (phase === "LANDED") {
+    // Landed — planet fills background (handled by LandedVista in slice 6)
+    return;
+  } else {
+    distance = 1.0 - ratio * (1.0 - 0.05);
+  }
 
   const maxRadius = w * 0.3;
   const baseRadius = size === "small" ? 0.3 : size === "medium" ? 0.45 : 0.6;

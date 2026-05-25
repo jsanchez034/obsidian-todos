@@ -127,6 +127,76 @@ describe("CosmicBackdrop rAF lifecycle", () => {
   });
 });
 
+describe("CosmicBackdrop DRIFT_BACK behavior", () => {
+  beforeEach(() => {
+    setupRafMock();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sets data-phase to DRIFT_BACK when progress decreases", async () => {
+    const { rerender, container } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 2, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    // Untick a box
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.dataset.phase).toBe("DRIFT_BACK");
+  });
+
+  it("data-progress reflects the new lower checked count after untick", async () => {
+    const { rerender, container } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 2, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.dataset.progress).toBe("1/3");
+  });
+});
+
 describe("CosmicBackdrop", () => {
   const defaultProps = {
     filepath: "/test/notes.md",
