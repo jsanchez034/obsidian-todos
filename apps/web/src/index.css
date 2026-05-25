@@ -112,6 +112,20 @@
   }
 }
 
+/* NASA cosmic backdrop — subtle radial darken under the prose column for text contrast */
+.nasa-editor-container .cosmic-prose-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 55% 100% at 50% 50%,
+    oklch(0 0 0 / 0.55) 0%,
+    oklch(0 0 0 / 0.35) 50%,
+    transparent 100%
+  );
+}
+
 /* TipTap task lists — strip bullets, inline checkbox + content, theme the input */
 .prose ul[data-type="taskList"] {
   list-style: none;

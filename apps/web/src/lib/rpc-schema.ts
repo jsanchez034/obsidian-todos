@@ -25,7 +25,11 @@ export interface AppRPCSchema {
       };
       getConfig: {
         params: void;
-        response: { theme?: AppTheme; scanlines: boolean };
+        response: {
+          theme?: AppTheme;
+          scanlines: boolean;
+          cosmicProgress?: { enabled: boolean; ambientDrift: boolean };
+        };
       };
       closeWindow: { params: void; response: boolean };
       setWindowFrame: {
@@ -51,7 +55,11 @@ export interface AppRPCSchema {
     messages: {
       fileOpened: { path: string; content: string };
       fileChanged: { path: string; content: string };
-      configChanged: { theme?: AppTheme; scanlines: boolean };
+      configChanged: {
+        theme?: AppTheme;
+        scanlines: boolean;
+        cosmicProgress?: { enabled: boolean; ambientDrift: boolean };
+      };
     };
   };
 }

@@ -2,18 +2,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Toaster } from "@obsidian-todos/ui/components/sonner";
 
+import { CosmicBackdrop } from "@/components/cosmic-progress/cosmic-backdrop";
 import { FileToolbar } from "@/components/file-toolbar";
 import { MarkdownEditor, type MarkdownEditorMethods } from "@/components/markdown-editor";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { TitleBar } from "@/components/title-bar";
 import { useElectrobunRpc } from "@/hooks/use-electrobun-rpc";
 import { type FileState, useFileState } from "@/hooks/use-file-state";
+import { parseTaskProgress } from "@/lib/cosmic-progress/parse-task-progress";
 
 function AppContent() {
   const rpc = useElectrobunRpc();
   const { theme, setTheme } = useTheme();
   const { state, setFile, setContent, setSaveStatus } = useFileState(rpc);
   const [scanlines, setScanlines] = useState(false);
+  const [cosmicEnabled, setCosmicEnabled] = useState(false);
+  const [ambientDrift, setAmbientDrift] = useState(true);
   const editorRef = useRef<MarkdownEditorMethods>(null);
 
   // Use refs to always have the latest values in async callbacks
@@ -55,20 +59,31 @@ function AppContent() {
     return () => document.removeEventListener("keydown", handler);
   }, [performSave]);
 
-  // Load config from desktop on mount — applies theme default and scanlines
+  // Load config from desktop on mount — applies theme default, scanlines, cosmicProgress
   useEffect(() => {
     rpc.getConfig().then((config) => {
       if (config.theme !== undefined) setTheme(config.theme);
       setScanlines(config.scanlines ?? false);
+      setCosmicEnabled(config.cosmicProgress?.enabled ?? false);
+      setAmbientDrift(config.cosmicProgress?.ambientDrift ?? true);
     });
   }, [rpc, setScanlines, setTheme]);
 
   // Subscribe to live config changes from desktop
   useEffect(() => {
-    return rpc.subscribe("configChanged", (data: { theme?: string; scanlines: boolean }) => {
-      if (data.theme !== undefined) setTheme(data.theme);
-      setScanlines(data.scanlines ?? false);
-    });
+    return rpc.subscribe(
+      "configChanged",
+      (data: {
+        theme?: string;
+        scanlines: boolean;
+        cosmicProgress?: { enabled: boolean; ambientDrift: boolean };
+      }) => {
+        if (data.theme !== undefined) setTheme(data.theme);
+        setScanlines(data.scanlines ?? false);
+        setCosmicEnabled(data.cosmicProgress?.enabled ?? false);
+        setAmbientDrift(data.cosmicProgress?.ambientDrift ?? true);
+      },
+    );
   }, [rpc, setScanlines, setTheme]);
 
   // Subscribe to file opened from tray menu
@@ -111,6 +126,15 @@ function AppContent() {
         className={`relative flex-1 overflow-y-auto${isNasa ? " nasa-editor-container" : ""}`}
         data-scanlines={String(scanlines)}
       >
+        {isNasa && state.filePath && (
+          <CosmicBackdrop
+            filepath={state.filePath}
+            progress={parseTaskProgress(state.content)}
+            enabled={cosmicEnabled}
+            theme={theme}
+            ambientDrift={ambientDrift}
+          />
+        )}
         {!state.filePath ? (
           emptyState
         ) : (
