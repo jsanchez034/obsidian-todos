@@ -135,6 +135,8 @@ function AppContent() {
             ambientDrift={ambientDrift}
           />
         )}
+        {/* Prose darken: radial gradient behind the text column for contrast */}
+        {isNasa && cosmicEnabled && state.filePath && <div className="cosmic-prose-vignette" />}
         {!state.filePath ? (
           emptyState
         ) : (

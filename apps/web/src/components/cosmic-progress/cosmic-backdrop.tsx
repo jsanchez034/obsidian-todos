@@ -54,7 +54,7 @@ interface CosmicCanvasProps {
   ambientDrift: boolean;
 }
 
-function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: CosmicCanvasProps) {
+function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<Star[]>(initStars(STAR_COUNT));
   const confettiRef = useRef<Particle[]>([]);
@@ -71,6 +71,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
   const prefersReducedMotion = usePrefersReducedMotion();
   const prefersReducedMotionRef = useRef(prefersReducedMotion);
   prefersReducedMotionRef.current = prefersReducedMotion;
+
+  // Keep a ref to ambientDrift so the LANDED loop restart closure always reads the latest value
+  const ambientDriftRef = useRef(ambientDrift);
+  ambientDriftRef.current = ambientDrift;
 
   // State machine via useReducer — passes reducedMotion so transitions can branch
   const [cosmicState, dispatch] = useReducer(
@@ -137,7 +141,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
       for (const p of confettiRef.current) {
         drawConfettiParticle(ctx, p);
       }
-      // If confetti is still active, keep rAF loop running
+      // If confetti is still active, keep the rAF loop alive.
+      // Safety: `startLoop` and phase-change effects call `stopLoop` → `cancelAnimationFrame`
+      // before any new loop starts, so this inner loop is killed cleanly on phase transitions.
+      // The `rafRef.current === null` guard prevents double-scheduling within a single frame.
       if (confettiRef.current.length > 0 && rafRef.current === null) {
         const tick = (now2: number) => {
           drawFrame(now2, cosmicStateRef.current);
@@ -189,11 +196,38 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
       // their onComplete dispatches WIPE_END. Here we just draw a static frame.
       stopLoop();
       drawFrame(performance.now(), cosmicState);
+    } else if (phase === "LANDED") {
+      if (ambientDriftRef.current && !prefersReducedMotionRef.current) {
+        // Ambient drift: keep stars slowly drifting in LANDED when the feature is on.
+        // The loop restarts itself until the phase leaves LANDED or ambientDrift turns off.
+        const DRIFT_CYCLE_MS = 30_000;
+        const restart = () => {
+          if (
+            cosmicStateRef.current.phase === "LANDED" &&
+            ambientDriftRef.current &&
+            !prefersReducedMotionRef.current
+          ) {
+            startLoop(performance.now() + DRIFT_CYCLE_MS, restart);
+          }
+        };
+        startLoop(performance.now() + DRIFT_CYCLE_MS, restart);
+      } else {
+        stopLoop();
+        drawFrame(performance.now(), cosmicState);
+      }
     } else {
       stopLoop();
       drawFrame(performance.now(), cosmicState);
     }
-  }, [cosmicState.phase, cosmicState, startLoop, stopLoop, drawFrame]);
+  }, [
+    cosmicState.phase,
+    cosmicState,
+    ambientDrift,
+    prefersReducedMotion,
+    startLoop,
+    stopLoop,
+    drawFrame,
+  ]);
 
   // ─── Sync external progress + filepath changes to state machine ─────────────
   useEffect(() => {
@@ -294,6 +328,54 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
         active={phase === "CROSSFADE"}
         onComplete={() => dispatch({ type: "WIPE_END" })}
       />
+      {/* Cockpit-frame vignette: curved black mask with faint highlights to sell
+          the "looking out the window" framing. Hidden only in LANDED. */}
+      {phase !== "LANDED" && (
+        <svg
+          data-testid="cockpit-vignette"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            zIndex: 1,
+            pointerEvents: "none",
+          }}
+          viewBox="0 0 400 600"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            {/* Radial gradient: transparent center, dark at edges */}
+            <radialGradient id="cockpit-vignette-grad" cx="50%" cy="50%" r="70%">
+              <stop offset="0%" stopColor="#000010" stopOpacity="0" />
+              <stop offset="70%" stopColor="#000010" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#000010" stopOpacity="0.85" />
+            </radialGradient>
+            {/* Subtle highlight ring near the center — faint arc of the porthole glass */}
+            <radialGradient id="cockpit-highlight-grad" cx="50%" cy="30%" r="55%">
+              <stop offset="60%" stopColor="#a0c0ff" stopOpacity="0" />
+              <stop offset="100%" stopColor="#a0c0ff" stopOpacity="0.04" />
+            </radialGradient>
+          </defs>
+          {/* Vignette fill */}
+          <rect x="0" y="0" width="400" height="600" fill="url(#cockpit-vignette-grad)" />
+          {/* Porthole glass highlight */}
+          <rect x="0" y="0" width="400" height="600" fill="url(#cockpit-highlight-grad)" />
+          {/* Thin border rim */}
+          <rect
+            x="1"
+            y="1"
+            width="398"
+            height="598"
+            fill="none"
+            stroke="#1a2040"
+            strokeWidth="2"
+            strokeOpacity="0.6"
+            rx="6"
+          />
+        </svg>
+      )}
       {phase === "LANDED" && <LandedVista planetAttrs={hashPlanet(cosmicState.filepath)} />}
     </div>
   );

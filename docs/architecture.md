@@ -30,3 +30,43 @@ The webview hook `use-electrobun-rpc.ts` wraps RPC with a subscription system fo
 ## Desktop behavior
 
 No dock icon — tray-only app. The popup uses `setAlwaysOnTop` and `minimize()` for visibility toggling.
+
+## Cosmic Progress (NASA theme backdrop)
+
+An opt-in animated 2D canvas backdrop that renders behind the prose editor when the NASA theme is active and `cosmicProgress.enabled = true` in `config.json`. See the full design spec in `openspec/changes/cosmic-progress/design.md`.
+
+**Component composition (`apps/web/src/components/cosmic-progress/`):**
+
+```
+<CosmicBackdrop>            — gate: theme==="nasa" && enabled
+  <CosmicCanvas>            — canvas element + rAF loop + state machine
+    <PixelWipe>             — CSS clip-path diagonal wipe (full-motion only)
+    <CosmicCrossfade>       — 200ms fade-to-black (prefers-reduced-motion only)
+    <LandedVista>           — inline SVG alien-surface scene (LANDED phase only)
+    <svg cockpit-vignette>  — dark edge frame during approach phases
+```
+
+**Pure-function utilities (`apps/web/src/lib/cosmic-progress/`):**
+
+| File                     | Purpose                                                                 |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `parse-task-progress.ts` | Parse `- [ ]` / `- [x]` from markdown; skip fenced code blocks          |
+| `hash-planet.ts`         | FNV-1a 32-bit hash → deterministic per-file `PlanetAttrs`               |
+| `star-field.ts`          | Frame-rate-independent star integrator (`stepStar`)                     |
+| `state-machine.ts`       | Pure reducer: IDLE ↔ WARP_STREAK ↔ FINAL_APPROACH → PIXEL_WIPE → LANDED |
+| `confetti.ts`            | Spawn + step confetti particles (gravity, drag, alpha fade)             |
+
+**`cosmicProgress` config block** (`apps/desktop/src/bun/lib/config.ts`):
+
+```json
+{
+  "cosmicProgress": {
+    "enabled": false,
+    "ambientDrift": true
+  }
+}
+```
+
+`enabled` gates the entire backdrop. `ambientDrift` keeps stars drifting slowly in the LANDED state. Both fields are plumbed through the RPC (`getConfig` + `configChanged`) so live-editing `config.json` updates the backdrop without reloading.
+
+**Accessibility:** `usePrefersReducedMotion()` hook (`apps/web/src/hooks/`) subscribes to `(prefers-reduced-motion: reduce)` live. When active: warp/approach animations are skipped, final completion uses a 200ms crossfade instead of the pixel-wipe, and confetti is suppressed.

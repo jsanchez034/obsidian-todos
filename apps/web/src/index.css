@@ -112,14 +112,16 @@
   }
 }
 
-/* Cosmic backdrop — pixel-wipe diagonal sweep animation */
+/* Cosmic backdrop — pixel-wipe diagonal sweep animation.
+   A sheared parallelogram sweeps from left to right at an angle,
+   revealing the black backdrop diagonally across the frame. */
 @keyframes cosmic-pixel-wipe {
   0% {
-    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+    clip-path: polygon(-35% 0%, -5% 0%, -20% 100%, -50% 100%);
     background: #000010;
   }
   100% {
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    clip-path: polygon(-5% 0%, 125% 0%, 110% 100%, -20% 100%);
     background: #000010;
   }
 }

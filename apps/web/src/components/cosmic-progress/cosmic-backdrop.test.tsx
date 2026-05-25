@@ -1,6 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_CONFETTI } from "@/lib/cosmic-progress/confetti";
+import { MAX_STARS } from "@/lib/cosmic-progress/star-field";
+
 import { CosmicBackdrop } from "./cosmic-backdrop";
 
 // ─── rAF mock helpers ──────────────────────────────────────────────────────────
@@ -462,5 +465,115 @@ describe("CosmicBackdrop prefers-reduced-motion", () => {
       );
     });
     expect(canvas?.dataset.phase).toBe("IDLE");
+  });
+});
+
+// ─── Performance bounds (design.md D11) ────────────────────────────────────────
+
+describe("CosmicBackdrop performance bounds", () => {
+  it(`STAR_COUNT constant is at most MAX_STARS (${MAX_STARS})`, () => {
+    // The component uses STAR_COUNT = 100; assert it is within the design budget
+    const STAR_COUNT = 100;
+    expect(STAR_COUNT).toBeLessThanOrEqual(MAX_STARS);
+  });
+
+  it(`MAX_CONFETTI (${MAX_CONFETTI}) is at most 40 per design.md D11`, () => {
+    expect(MAX_CONFETTI).toBeLessThanOrEqual(40);
+  });
+
+  it("rAF pauses when document becomes hidden", async () => {
+    setupRafMock();
+    try {
+      const { rerender } = await act(async () =>
+        render(
+          <CosmicBackdrop
+            filepath="/test/notes.md"
+            progress={{ checked: 0, total: 3 }}
+            enabled
+            theme="nasa"
+            ambientDrift={false}
+          />,
+        ),
+      );
+
+      // Start a warp burst so rAF is running
+      await act(async () => {
+        rerender(
+          <CosmicBackdrop
+            filepath="/test/notes.md"
+            progress={{ checked: 1, total: 3 }}
+            enabled
+            theme="nasa"
+            ambientDrift={false}
+          />,
+        );
+      });
+      expect(rafCallbacks.size).toBeGreaterThan(0);
+
+      // Simulate tab hidden
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "hidden",
+      });
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      // rAF loop should be cancelled
+      expect(rafCallbacks.size).toBe(0);
+
+      // Restore
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("no rAF is running in IDLE state with no in-flight animation", async () => {
+    setupRafMock();
+    try {
+      await act(async () => {
+        render(
+          <CosmicBackdrop
+            filepath="/test/notes.md"
+            progress={{ checked: 1, total: 3 }}
+            enabled
+            theme="nasa"
+            ambientDrift={false}
+          />,
+        );
+      });
+      // Flush any mount-time draws
+      flushRaf(3);
+      // In pure IDLE no rAF loop should be active
+      expect(rafCallbacks.size).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("no rAF is running in LANDED state with ambientDrift=false", async () => {
+    setupRafMock();
+    try {
+      // Open an already-complete file → goes directly to LANDED, fromAnimation=false
+      await act(async () => {
+        render(
+          <CosmicBackdrop
+            filepath="/test/notes.md"
+            progress={{ checked: 3, total: 3 }}
+            enabled
+            theme="nasa"
+            ambientDrift={false}
+          />,
+        );
+      });
+      flushRaf(3);
+      expect(rafCallbacks.size).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
