@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
 import { initStars, stepStar, type Star } from "@/lib/cosmic-progress/star-field";
