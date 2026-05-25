@@ -7,6 +7,7 @@ import {
   initialCosmicState,
   type CosmicState,
 } from "@/lib/cosmic-progress/state-machine";
+import { LandedVista } from "./landed-vista";
 import { PixelWipe } from "./pixel-wipe";
 
 export type CosmicTheme = "light" | "dark" | "nasa" | string;
@@ -239,6 +240,7 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
         active={phase === "PIXEL_WIPE"}
         onComplete={() => dispatch({ type: "WIPE_END" })}
       />
+      {phase === "LANDED" && <LandedVista planetAttrs={hashPlanet(cosmicState.filepath)} />}
     </div>
   );
 }
