@@ -11,7 +11,7 @@ export interface LandedVistaProps {
  * Colors driven by PlanetAttrs.hue (HSL) and the curated palette.
  */
 export function LandedVista({ planetAttrs }: LandedVistaProps) {
-  const { hue, moonCount, moonAngles } = planetAttrs;
+  const { hue, moonAngles } = planetAttrs;
 
   // Sky colors derived from planet hue
   const skyTop = `hsl(${hue}, 50%, 8%)`;
