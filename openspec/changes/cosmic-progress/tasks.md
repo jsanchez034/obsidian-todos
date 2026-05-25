@@ -46,10 +46,10 @@
 
 ## 7. Canvas confetti burst
 
-- [ ] 7.1 Invoke Skill agent-skills:test-driven-development, then write failing Vitest unit tests in `apps/web/src/lib/cosmic-progress/confetti.test.ts` for `spawnConfetti(origin, hue): Particle[]` (returns ~40 particles, palette derived from hue per design.md D8) and `stepConfetti(particles, dt): Particle[]` (gravity, drag, alpha fade, off-screen culling; empty within ~2000ms). Tests must fail. (test-driven-development RED) Verify: `cd apps/web && bun run test confetti` shows failures.
-- [ ] 7.2 Invoke Skill agent-skills:test-driven-development, then implement `spawnConfetti` and `stepConfetti` in `apps/web/src/lib/cosmic-progress/confetti.ts`, bounded at 40 particles. (test-driven-development GREEN) Verify: `cd apps/web && bun run test confetti` is green.
-- [ ] 7.3 Invoke Skill agent-skills:incremental-implementation, then integrate confetti into the canvas rAF loop: spawn on LANDED entry (only when entering via the landing sequence, NOT on file-open-already-complete), step + draw each frame, free the array once empty. (incremental-implementation) Verify: `bun run dev:web` — completing a file produces a visible confetti burst from the rocket.
-- [ ] 7.4 Invoke Skill agent-skills:git-workflow-and-versioning, then commit slice 7 as `feat(cosmic-progress): add canvas confetti burst on landing`. Verify: `git status` is clean.
+- [x] 7.1 Invoke Skill agent-skills:test-driven-development, then write failing Vitest unit tests in `apps/web/src/lib/cosmic-progress/confetti.test.ts` for `spawnConfetti(origin, hue): Particle[]` (returns ~40 particles, palette derived from hue per design.md D8) and `stepConfetti(particles, dt): Particle[]` (gravity, drag, alpha fade, off-screen culling; empty within ~2000ms). Tests must fail. (test-driven-development RED) Verify: `cd apps/web && bun run test confetti` shows failures.
+- [x] 7.2 Invoke Skill agent-skills:test-driven-development, then implement `spawnConfetti` and `stepConfetti` in `apps/web/src/lib/cosmic-progress/confetti.ts`, bounded at 40 particles. (test-driven-development GREEN) Verify: `cd apps/web && bun run test confetti` is green.
+- [x] 7.3 Invoke Skill agent-skills:incremental-implementation, then integrate confetti into the canvas rAF loop: spawn on LANDED entry (only when entering via the landing sequence, NOT on file-open-already-complete), step + draw each frame, free the array once empty. (incremental-implementation) Verify: `bun run dev:web` — completing a file produces a visible confetti burst from the rocket.
+- [x] 7.4 Invoke Skill agent-skills:git-workflow-and-versioning, then commit slice 7 as `feat(cosmic-progress): add canvas confetti burst on landing`. Verify: `git status` is clean.
 
 ## 8. Config + RPC wiring
 

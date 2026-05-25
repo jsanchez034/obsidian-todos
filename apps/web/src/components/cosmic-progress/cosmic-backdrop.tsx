@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
+import { spawnConfetti, stepConfetti, type Particle } from "@/lib/cosmic-progress/confetti";
 import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
 import { initStars, stepStar, type Star } from "@/lib/cosmic-progress/star-field";
 import {
@@ -54,9 +55,12 @@ interface CosmicCanvasProps {
 function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: CosmicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<Star[]>(initStars(STAR_COUNT));
+  const confettiRef = useRef<Particle[]>([]);
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
   const prevProgressRef = useRef(progress);
+  /** Whether confetti was already spawned for the current LANDED entry (via animation) */
+  const confettiSpawnedRef = useRef(false);
 
   // The celebrated set lives here — never serialized, never persisted
   const celebratedRef = useRef<Set<string>>(new Set());
@@ -119,6 +123,26 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
     });
 
     drawPlanet(ctx, w, h, state.filepath, state.progress, state.phase);
+
+    // Step and draw confetti particles (only present during LANDED entry from animation)
+    if (confettiRef.current.length > 0) {
+      confettiRef.current = stepConfetti(confettiRef.current, dt);
+      for (const p of confettiRef.current) {
+        drawConfettiParticle(ctx, p);
+      }
+      // If confetti is still active, keep rAF loop running
+      if (confettiRef.current.length > 0 && rafRef.current === null) {
+        const tick = (now2: number) => {
+          drawFrame(now2, cosmicStateRef.current);
+          if (confettiRef.current.length > 0) {
+            rafRef.current = requestAnimationFrame(tick);
+          } else {
+            rafRef.current = null;
+          }
+        };
+        rafRef.current = requestAnimationFrame(tick);
+      }
+    }
   }, []);
 
   // ─── rAF loop ───────────────────────────────────────────────────────────────
@@ -190,12 +214,30 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
     }
   }, [filepath, progress, cosmicState.filepath]);
 
-  // ─── Track LANDED entry from animation → add to celebrated ─────────────────
+  // ─── Track LANDED entry → add to celebrated + spawn confetti (animation only) ─
   useEffect(() => {
     if (cosmicState.phase === "LANDED") {
       celebratedRef.current.add(cosmicState.filepath);
+
+      // Spawn confetti only when landing via the animation sequence (not file-open)
+      if (cosmicState.fromAnimation && !confettiSpawnedRef.current) {
+        confettiSpawnedRef.current = true;
+        const canvas = canvasRef.current;
+        const dpr = Math.min(window.devicePixelRatio ?? 1, 2);
+        const w = (canvas?.width ?? 600) / dpr;
+        const h = (canvas?.height ?? 800) / dpr;
+        const { hue } = hashPlanet(cosmicState.filepath);
+        // Spawn at rocket position in the LandedVista (approximately center, 65% down)
+        confettiRef.current = spawnConfetti({ x: w * 0.5, y: h * 0.65 }, hue);
+        // Start rAF loop to animate confetti
+        drawFrame(performance.now(), cosmicState);
+      }
+    } else {
+      // Reset confetti spawned flag when leaving LANDED
+      confettiSpawnedRef.current = false;
+      confettiRef.current = [];
     }
-  }, [cosmicState.phase, cosmicState.filepath]);
+  }, [cosmicState.phase, cosmicState.filepath, cosmicState.fromAnimation, drawFrame]);
 
   // ─── Canvas sizing on mount / filepath change ────────────────────────────────
   useEffect(() => {
@@ -327,4 +369,16 @@ function drawPlanet(
   grad.addColorStop(1, `hsl(${hue}, 60%, 30%)`);
   ctx.fillStyle = grad;
   ctx.fill();
+}
+
+/** Draw a single confetti particle as a rotated rectangle flake. */
+function drawConfettiParticle(ctx: CanvasRenderingContext2D, p: Particle) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rotation);
+  ctx.globalAlpha = p.alpha;
+  ctx.fillStyle = p.color;
+  ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+  ctx.restore();
+  ctx.globalAlpha = 1;
 }
