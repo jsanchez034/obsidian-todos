@@ -7,6 +7,7 @@ import {
   initialCosmicState,
   type CosmicState,
 } from "@/lib/cosmic-progress/state-machine";
+import { PixelWipe } from "./pixel-wipe";
 
 export type CosmicTheme = "light" | "dark" | "nasa" | string;
 
@@ -233,6 +234,10 @@ function CosmicCanvas({ filepath, progress, ambientDrift: _ambientDrift }: Cosmi
         data-progress={`${progress.checked}/${progress.total}`}
         data-phase={phase}
         style={{ display: "block", width: "100%", height: "100%" }}
+      />
+      <PixelWipe
+        active={phase === "PIXEL_WIPE"}
+        onComplete={() => dispatch({ type: "WIPE_END" })}
       />
     </div>
   );

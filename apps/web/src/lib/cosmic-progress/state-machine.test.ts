@@ -33,11 +33,7 @@ describe("initialCosmicState", () => {
   });
 
   it("returns LANDED for a fully complete file already in celebrated set", () => {
-    const s = initialCosmicState(
-      "/a.md",
-      { checked: 3, total: 3 },
-      makeCelebrated("/a.md"),
-    );
+    const s = initialCosmicState("/a.md", { checked: 3, total: 3 }, makeCelebrated("/a.md"));
     expect(s.phase).toBe("LANDED");
     expect(s.fromAnimation).toBe(false);
   });
@@ -52,11 +48,7 @@ describe("initialCosmicState", () => {
 
 describe("cosmicReducer transitions", () => {
   // Helper: run a sequence of events
-  function run(
-    state: CosmicState,
-    events: CosmicEvent[],
-    celebrated: Set<string>,
-  ): CosmicState {
+  function run(state: CosmicState, events: CosmicEvent[], celebrated: Set<string>): CosmicState {
     return events.reduce((s, e) => cosmicReducer(s, e, celebrated), state);
   }
 
@@ -64,7 +56,11 @@ describe("cosmicReducer transitions", () => {
 
   it("IDLE → WARP_STREAK on non-final tick", () => {
     const s0 = initialCosmicState("/a.md", { checked: 0, total: 3 }, makeCelebrated());
-    const s1 = cosmicReducer(s0, { type: "TICK", progress: { checked: 1, total: 3 } }, makeCelebrated());
+    const s1 = cosmicReducer(
+      s0,
+      { type: "TICK", progress: { checked: 1, total: 3 } },
+      makeCelebrated(),
+    );
     expect(s1.phase).toBe("WARP_STREAK");
   });
 
@@ -82,7 +78,11 @@ describe("cosmicReducer transitions", () => {
   it("IDLE → DRIFT_BACK on untick", () => {
     const celebrated = makeCelebrated();
     const s0 = initialCosmicState("/a.md", { checked: 2, total: 3 }, celebrated);
-    const s1 = cosmicReducer(s0, { type: "UNTICK", progress: { checked: 1, total: 3 } }, celebrated);
+    const s1 = cosmicReducer(
+      s0,
+      { type: "UNTICK", progress: { checked: 1, total: 3 } },
+      celebrated,
+    );
     expect(s1.phase).toBe("DRIFT_BACK");
   });
 
@@ -100,7 +100,11 @@ describe("cosmicReducer transitions", () => {
   it("DRIFT_BACK → IDLE when target distance reached", () => {
     const celebrated = makeCelebrated();
     const s0 = initialCosmicState("/a.md", { checked: 2, total: 3 }, celebrated);
-    const s1 = cosmicReducer(s0, { type: "UNTICK", progress: { checked: 1, total: 3 } }, celebrated);
+    const s1 = cosmicReducer(
+      s0,
+      { type: "UNTICK", progress: { checked: 1, total: 3 } },
+      celebrated,
+    );
     expect(s1.phase).toBe("DRIFT_BACK");
     const s2 = cosmicReducer(s1, { type: "DRIFT_END" }, celebrated);
     expect(s2.phase).toBe("IDLE");
@@ -111,22 +115,14 @@ describe("cosmicReducer transitions", () => {
   it("IDLE → FINAL_APPROACH on final tick (not celebrated)", () => {
     const celebrated = makeCelebrated(); // not celebrated
     const s0 = initialCosmicState("/a.md", { checked: 2, total: 3 }, celebrated);
-    const s1 = cosmicReducer(
-      s0,
-      { type: "TICK", progress: { checked: 3, total: 3 } },
-      celebrated,
-    );
+    const s1 = cosmicReducer(s0, { type: "TICK", progress: { checked: 3, total: 3 } }, celebrated);
     expect(s1.phase).toBe("FINAL_APPROACH");
   });
 
   it("FINAL_APPROACH → PIXEL_WIPE after approach timeout", () => {
     const celebrated = makeCelebrated();
     const s0 = initialCosmicState("/a.md", { checked: 2, total: 3 }, celebrated);
-    const s1 = cosmicReducer(
-      s0,
-      { type: "TICK", progress: { checked: 3, total: 3 } },
-      celebrated,
-    );
+    const s1 = cosmicReducer(s0, { type: "TICK", progress: { checked: 3, total: 3 } }, celebrated);
     const s2 = cosmicReducer(s1, { type: "APPROACH_END" }, celebrated);
     expect(s2.phase).toBe("PIXEL_WIPE");
   });
@@ -186,11 +182,7 @@ describe("cosmicReducer transitions", () => {
     );
     const s2 = cosmicReducer(s1, { type: "DRIFT_END" }, celebrated);
     // Now re-tick the last box — celebrated set already has this file
-    const s3 = cosmicReducer(
-      s2,
-      { type: "TICK", progress: { checked: 3, total: 3 } },
-      celebrated,
-    );
+    const s3 = cosmicReducer(s2, { type: "TICK", progress: { checked: 3, total: 3 } }, celebrated);
     // Should go to WARP_STREAK (not FINAL_APPROACH) since already celebrated
     expect(s3.phase).toBe("WARP_STREAK");
   });
@@ -237,11 +229,7 @@ describe("cosmicReducer transitions", () => {
   it("FILE_CHANGE from mid-animation resets cleanly", () => {
     const celebrated = makeCelebrated();
     const s0 = initialCosmicState("/a.md", { checked: 2, total: 3 }, celebrated);
-    const s1 = cosmicReducer(
-      s0,
-      { type: "TICK", progress: { checked: 3, total: 3 } },
-      celebrated,
-    );
+    const s1 = cosmicReducer(s0, { type: "TICK", progress: { checked: 3, total: 3 } }, celebrated);
     expect(s1.phase).toBe("FINAL_APPROACH");
 
     const s2 = cosmicReducer(
@@ -258,11 +246,7 @@ describe("cosmicReducer transitions", () => {
   it("progress is updated after TICK", () => {
     const celebrated = makeCelebrated();
     const s0 = initialCosmicState("/a.md", { checked: 0, total: 3 }, celebrated);
-    const s1 = cosmicReducer(
-      s0,
-      { type: "TICK", progress: { checked: 1, total: 3 } },
-      celebrated,
-    );
+    const s1 = cosmicReducer(s0, { type: "TICK", progress: { checked: 1, total: 3 } }, celebrated);
     expect(s1.progress).toEqual({ checked: 1, total: 3 });
   });
 });

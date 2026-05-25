@@ -33,9 +33,9 @@
 
 ## 5. Final approach + diagonal pixel wipe
 
-- [ ] 5.1 Invoke Skill agent-skills:test-driven-development, then write failing RTL tests asserting that a `data-testid="cosmic-pixel-wipe"` element mounts only during `state === PIXEL_WIPE` and unmounts in every other state, and that the wipe-complete timer fires the LANDED transition. Tests must fail. (test-driven-development RED) Verify: `cd apps/web && bun run test cosmic-backdrop` shows failures.
-- [ ] 5.2 Invoke Skill agent-skills:frontend-ui-engineering, then implement the FINAL_APPROACH animation (~1200ms accelerating planet zoom) followed by a diagonal pixel-wipe overlay (CSS clip-path keyframes or SVG mask, ~700ms). The wipe is its own component `apps/web/src/components/cosmic-progress/pixel-wipe.tsx`. (test-driven-development GREEN) Verify: `cd apps/web && bun run test cosmic-backdrop` passes; `bun run dev:web` shows the wipe firing when completing a file.
-- [ ] 5.3 Invoke Skill agent-skills:git-workflow-and-versioning, then commit slice 5 as `feat(cosmic-progress): add final approach and diagonal pixel-wipe transition`. Verify: `git status` is clean.
+- [x] 5.1 Invoke Skill agent-skills:test-driven-development, then write failing RTL tests asserting that a `data-testid="cosmic-pixel-wipe"` element mounts only during `state === PIXEL_WIPE` and unmounts in every other state, and that the wipe-complete timer fires the LANDED transition. Tests must fail. (test-driven-development RED) Verify: `cd apps/web && bun run test cosmic-backdrop` shows failures.
+- [x] 5.2 Invoke Skill agent-skills:frontend-ui-engineering, then implement the FINAL_APPROACH animation (~1200ms accelerating planet zoom) followed by a diagonal pixel-wipe overlay (CSS clip-path keyframes or SVG mask, ~700ms). The wipe is its own component `apps/web/src/components/cosmic-progress/pixel-wipe.tsx`. (test-driven-development GREEN) Verify: `cd apps/web && bun run test cosmic-backdrop` passes; `bun run dev:web` shows the wipe firing when completing a file.
+- [x] 5.3 Invoke Skill agent-skills:git-workflow-and-versioning, then commit slice 5 as `feat(cosmic-progress): add final approach and diagonal pixel-wipe transition`. Verify: `git status` is clean.
 
 ## 6. Side-view landed vista
 

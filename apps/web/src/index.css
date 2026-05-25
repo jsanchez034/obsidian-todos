@@ -112,6 +112,31 @@
   }
 }
 
+/* Cosmic backdrop — pixel-wipe diagonal sweep animation */
+@keyframes cosmic-pixel-wipe {
+  0% {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+    background: #000010;
+  }
+  100% {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    background: #000010;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cosmic-pixel-wipe {
+    0% {
+      opacity: 1;
+      background: #000010;
+    }
+    100% {
+      opacity: 0;
+      background: #000010;
+    }
+  }
+}
+
 /* NASA cosmic backdrop — subtle radial darken under the prose column for text contrast */
 .nasa-editor-container .cosmic-prose-vignette {
   position: absolute;
