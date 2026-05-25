@@ -22,8 +22,14 @@ describe("hashPlanet", () => {
   describe("hue field", () => {
     it("hue is always selected from the curated palette", () => {
       const paths = [
-        "/a.md", "/b.md", "/c.md", "/d.md", "/e.md",
-        "/home/notes.md", "/work/tasks.md", "/todos/inbox.md",
+        "/a.md",
+        "/b.md",
+        "/c.md",
+        "/d.md",
+        "/e.md",
+        "/home/notes.md",
+        "/work/tasks.md",
+        "/todos/inbox.md",
       ];
       for (const p of paths) {
         const { hue } = hashPlanet(p);

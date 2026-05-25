@@ -17,9 +17,11 @@ The NASA terminal theme already gives the editor a distinctive mission-control p
 ## Capabilities
 
 ### New Capabilities
+
 - `cosmic-progress`: animated cosmic backdrop tied to task-list completion in the NASA theme, including the state machine, planet hash, two-camera composition, landing sequence, confetti, preferences, and reduced-motion accessibility behavior.
 
 ### Modified Capabilities
+
 <!-- None: the existing nasa-theme and theme-preferences specs were archived as part of the original NASA theme change and live under archive/. This change layers on top via composition (new component mounted inside `.nasa-editor-container`) without changing those capabilities' requirements. -->
 
 ## Impact

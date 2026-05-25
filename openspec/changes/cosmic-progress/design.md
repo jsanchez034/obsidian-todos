@@ -7,6 +7,7 @@ This change layers an animated 2D canvas backdrop into that wrapper, driven by t
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Render a first-person rocket-cockpit space view behind the editor when the NASA theme is active and the feature is enabled.
 - Drive camera distance to a per-file planet from the file's checkbox completion ratio.
 - Play a warp-streak burst on each tick, a smooth drift-back on each untick/add, a final-approach + diagonal pixel wipe + landed alien-surface vista + confetti burst when the file transitions to fully complete.
@@ -17,6 +18,7 @@ This change layers an animated 2D canvas backdrop into that wrapper, driven by t
 - Add zero runtime dependencies; ship a tight perf budget that pauses rAF when idle and when the window is hidden.
 
 **Non-Goals:**
+
 - Visible UI for toggling the feature in v1 (config-file only; `ModeToggle` exposure is a follow-up).
 - Persisting "celebrated" state across app restarts (in-memory `Set` only).
 - Variable mountain compositions on the landed vista (one fixed composition, parameterized tints/moons only).
@@ -53,7 +55,7 @@ Star particles (50–150), the planet (one composited circle + optional ring + 0
 ### D3. Progress derived from markdown string, not TipTap state
 
 ```ts
-function parseTaskProgress(md: string): { checked: number; total: number }
+function parseTaskProgress(md: string): { checked: number; total: number };
 ```
 
 Counts `- [x]` and `- [ ]` patterns at the start of lines (after optional leading whitespace), ignoring fenced code blocks. Works before the editor mounts, decouples us from TipTap's node model, and is trivially unit-testable.
@@ -152,6 +154,7 @@ The diagonal pixel wipe transitions between them: a series of black diagonal ban
 ### D10. Accessibility: `prefers-reduced-motion`
 
 When `window.matchMedia('(prefers-reduced-motion: reduce)').matches`:
+
 - The state machine collapses: WARP_STREAK and DRIFT_BACK animations are skipped (planet snaps directly to the new distance).
 - The diagonal pixel wipe is replaced with a 200ms cross-fade (or a hard cut if the user has set `--motion-reduce-no-fade`).
 - Confetti is disabled.
@@ -162,7 +165,7 @@ The media query is watched live; toggling the OS preference updates the experien
 
 ### D11. Performance budget
 
-- No rAF loop while in IDLE *and* `ambientDrift === false` *and* state === IDLE (or LANDED with `ambientDrift === false`). The canvas is rendered once and then frozen until the next state transition.
+- No rAF loop while in IDLE _and_ `ambientDrift === false` _and_ state === IDLE (or LANDED with `ambientDrift === false`). The canvas is rendered once and then frozen until the next state transition.
 - rAF runs at 60fps during animations. Acceptable budget: ≤ 4ms per frame in the popup window on an M-series Mac.
 - Pause rAF entirely on `document.visibilityState !== 'visible'`.
 - Particle counts are bounded: ≤ 150 stars, ≤ 40 confetti, ≤ 2 moons.
@@ -180,7 +183,7 @@ Stars are dim by default (alpha ≤ 0.7) and the planet is sized to occupy at mo
 - **Markdown parser missing edge cases** (`- [X]` uppercase, indented task items, fenced code blocks containing checkbox-looking text) → Mitigation: explicit test scenarios for each edge case; case-insensitive match; skip fenced code blocks via state-machine line scan.
 - **State machine race when a file change arrives mid-animation** → Mitigation: every state has a defined `onFileChange` reset path; new file's progress + celebrated-set membership uniquely determines the destination state.
 - **SVG composition complexity drifting beyond the "one week" budget** → Mitigation: explicit MVP look in `tasks.md` slice 6; defer polish/iteration to a follow-up change.
-- **Reduced-motion users still see *some* animation** (e.g. the planet position changing on tick) → Mitigation: snap, don't tween. Treat distance changes as instant updates under reduced-motion.
+- **Reduced-motion users still see _some_ animation** (e.g. the planet position changing on tick) → Mitigation: snap, don't tween. Treat distance changes as instant updates under reduced-motion.
 
 ## Migration Plan
 
@@ -201,54 +204,64 @@ This is a new, opt-in capability. No migration required.
 Phased mapping of work onto the agent-skills processes. **TDD ordering is strict: every RED phase precedes its GREEN phase.** Slices are vertical and each leaves the system in a working, testable state per `incremental-implementation`.
 
 ### Slice 1 — Pure utilities (`parseTaskProgress`, `hashPlanet`)
+
 - **test-driven-development RED**: Vitest specs for the markdown parser (basic counts, uppercase `[X]`, indented items, fenced code-block exclusion, empty file) and the planet hash (determinism, distribution across N synthetic paths, all hash fields land in valid ranges).
 - **test-driven-development GREEN**: minimal implementations passing the specs.
 - **test-driven-development REFACTOR**: clean signatures, exported types.
 - **code-review-and-quality**: focus on correctness axis; these are the bedrock for everything else.
 
 ### Slice 2 — Static `<CosmicBackdrop>` with planet at proportional distance
+
 - **frontend-ui-engineering**: scaffold the React component, mount inside `.nasa-editor-container` only when nasa theme + flag enabled, canvas sizing via `devicePixelRatio` with 2× cap.
 - **test-driven-development RED**: RTL test that mounts the component under various theme/flag/progress combinations and asserts the canvas mounts (or doesn't) and receives the expected props.
 - **test-driven-development GREEN**: implement enough of the component for the RTL test to pass; draw a single static circle (planet) on the canvas at `distance = 1 − progress`.
 - **performance-optimization**: verify single static draw — no rAF loop yet.
 
 ### Slice 3 — Star field + warp-streak burst on tick
+
 - **test-driven-development RED**: pure-function test for the star step (input: star state, dt, isWarp; output: new star state, streak length).
 - **test-driven-development GREEN**: introduce the rAF loop only while `state === WARP_STREAK`; stars are static dots in IDLE.
 - **performance-optimization**: verify rAF paused outside of WARP_STREAK; record frame timings on a small popup window.
 
 ### Slice 4 — State machine + celebrated `Set` + drift-back
+
 - **test-driven-development RED**: reducer-style tests for every transition in D6 (table-driven). Cover the file-change reset paths and the "open already complete" path.
 - **test-driven-development GREEN**: implement the reducer; integrate with the component as a `useReducer`.
 - **code-review-and-quality**: architecture axis — the state machine is the heart of the feature; review for accidental implicit state in refs.
 
 ### Slice 5 — Final approach + diagonal pixel wipe
+
 - **frontend-ui-engineering**: design the CSS/SVG clip-path animation for the wipe; respect reduced-motion (cross-fade instead).
 - **test-driven-development RED**: RTL test asserting the wipe element mounts only during PIXEL_WIPE and is absent otherwise; transition timer fires.
 - **test-driven-development GREEN**: implement the wipe; wire it to the state machine.
 
 ### Slice 6 — Side-view landed vista (SVG)
+
 - **frontend-ui-engineering**: author the inline SVG composition — sky gradient (from hue), 0–2 moons (from hash), fixed mountain silhouette layer, foreground rocks, parked rocket. WCAG 2.1 AA color-contrast check between rocket silhouette and sky.
 - **test-driven-development RED**: snapshot/structural test of the vista's React output for a known hash (asserts moon count, sky CSS variable, etc.).
 - **test-driven-development GREEN**: implement.
 
 ### Slice 7 — Canvas confetti burst
+
 - **test-driven-development RED**: pure-function tests for the particle integrator (gravity, drag, fade, off-screen culling).
 - **test-driven-development GREEN**: integrate into the canvas rAF loop; spawn on LANDED entry.
 - **performance-optimization**: verify particle list is freed after fade.
 
 ### Slice 8 — Config + RPC wiring
+
 - **api-and-interface-design**: extend the config schema and RPC payload — `cosmicProgress: { enabled, ambientDrift }` with defaults. Forward-compatible (consumers without these fields see no behavior change).
 - **test-driven-development RED**: tests for the config loader's default-fill behavior (existing configs without `cosmicProgress` get defaults) and for the RPC payload round-trip.
 - **test-driven-development GREEN**: extend `apps/desktop/src/bun/lib/config.ts`, `apps/desktop/src/bun/index.ts:492` `configChanged` payload, `apps/web/src/lib/rpc-schema.ts`, and the `app.tsx` subscription handler.
 - **security-and-hardening**: validate config inputs at the bun side; reject malformed `cosmicProgress` blocks rather than crashing.
 
 ### Slice 9 — `prefers-reduced-motion` accessibility branch
+
 - **frontend-ui-engineering**: implement the reduced-motion media-query hook; wire to the state machine + render layer per D10.
 - **test-driven-development RED**: tests that mock `matchMedia` to return `reduce` and assert (a) WARP_STREAK animations don't run, (b) wipe is replaced with cross-fade/cut, (c) confetti is disabled, (d) ambient drift is forced off.
 - **test-driven-development GREEN**: implement.
 
 ### Slice 10 — Polish
+
 - **performance-optimization**: pause rAF on `visibilitychange`; cap star/confetti counts; profile in dev tools.
 - **frontend-ui-engineering**: cockpit-frame vignette SVG; subtle radial darken under the prose column; file-switch transition polish.
 - **code-review-and-quality**: full five-axis review (correctness, readability, architecture, security, performance) before merge.

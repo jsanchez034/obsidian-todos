@@ -1,7 +1,131 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CosmicBackdrop } from "./cosmic-backdrop";
+
+// ─── rAF mock helpers ──────────────────────────────────────────────────────────
+
+let rafCallbacks: Map<number, FrameRequestCallback> = new Map();
+let rafHandle = 0;
+
+function setupRafMock() {
+  rafCallbacks = new Map();
+  rafHandle = 0;
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+    const handle = ++rafHandle;
+    rafCallbacks.set(handle, cb);
+    return handle;
+  });
+  vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation((handle) => {
+    rafCallbacks.delete(handle);
+  });
+}
+
+function flushRaf(count = 1) {
+  for (let i = 0; i < count; i++) {
+    const entries = Array.from(rafCallbacks.entries());
+    rafCallbacks.clear();
+    for (const [, cb] of entries) cb(performance.now());
+  }
+}
+
+describe("CosmicBackdrop rAF lifecycle", () => {
+  beforeEach(() => {
+    setupRafMock();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("does not schedule rAF in pure idle (no warp, no progress change)", async () => {
+    await act(async () => {
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 0, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+    // After mount, one initial draw may have been scheduled and resolved.
+    // Flush any pending rAFs then confirm none are re-scheduled
+    flushRaf(3);
+    const pendingAfterFlush = rafCallbacks.size;
+    expect(pendingAfterFlush).toBe(0);
+  });
+
+  it("starts rAF loop when progress increases (tick detected)", async () => {
+    const { rerender } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 0, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    // Flush mount
+    flushRaf(2);
+
+    // Simulate a tick
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    // rAF should be scheduled (warp burst)
+    expect(rafCallbacks.size).toBeGreaterThan(0);
+  });
+
+  it("stops rAF loop after warp duration has elapsed", async () => {
+    vi.useFakeTimers();
+    const { rerender } = await act(async () =>
+      render(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 0, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      ),
+    );
+    flushRaf(2);
+
+    // Trigger warp
+    await act(async () => {
+      rerender(
+        <CosmicBackdrop
+          filepath="/test/notes.md"
+          progress={{ checked: 1, total: 3 }}
+          enabled
+          theme="nasa"
+          ambientDrift={false}
+        />,
+      );
+    });
+
+    // Advance time past the warp duration (600ms) and flush many frames
+    vi.advanceTimersByTime(700);
+    flushRaf(10);
+
+    // After warp expires, loop should stop
+    expect(rafCallbacks.size).toBe(0);
+    vi.useRealTimers();
+  });
+});
 
 describe("CosmicBackdrop", () => {
   const defaultProps = {
