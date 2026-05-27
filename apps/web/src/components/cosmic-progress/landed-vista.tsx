@@ -2,6 +2,11 @@ import type { PlanetAttrs } from "@/lib/cosmic-progress/hash-planet";
 
 export interface LandedVistaProps {
   planetAttrs: PlanetAttrs;
+  /**
+   * When true (landing came from a live animation), the rocket plays its descent
+   * animation instead of appearing at its resting position immediately.
+   */
+  fromAnimation?: boolean;
 }
 
 /**
@@ -10,7 +15,7 @@ export interface LandedVistaProps {
  * silhouette, foreground rocks, parked rocket.
  * Colors driven by PlanetAttrs.hue (HSL) and the curated palette.
  */
-export function LandedVista({ planetAttrs }: LandedVistaProps) {
+export function LandedVista({ planetAttrs, fromAnimation = false }: LandedVistaProps) {
   const { hue, moonAngles } = planetAttrs;
 
   // Sky colors derived from planet hue
@@ -113,8 +118,13 @@ export function LandedVista({ planetAttrs }: LandedVistaProps) {
       <ellipse cx="420" cy="655" rx="35" ry="14" fill={mountainColor} />
 
       {/* ── Parked rocket ─────────────────────────────────────────────────────── */}
-      {/* Positioned on foreground rocks, center of frame */}
-      <g data-testid="vista-rocket" transform="translate(290, 555)">
+      {/* Positioned on foreground rocks, center of frame.
+          CSS controls the transform (not the SVG attribute) so the landing
+          animation can drive both X and Y without attribute conflicts. */}
+      <g
+        data-testid="vista-rocket"
+        className={fromAnimation ? "vista-rocket-landing" : undefined}
+      >
         {/* Engine bell */}
         <path d="M-12,90 Q-16,100 16,100 Q12,90 12,90 Z" fill={rocketAccent} />
         {/* Exhaust flame (small — parked) */}

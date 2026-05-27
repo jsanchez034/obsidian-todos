@@ -123,7 +123,7 @@ function AppContent() {
       <TitleBar />
       <FileToolbar filePath={state.filePath} saveStatus={state.saveStatus} />
       <div
-        className={`relative flex-1 overflow-y-auto${isNasa ? " nasa-editor-container" : ""}`}
+        className={`relative flex-1 overflow-hidden${isNasa ? " nasa-editor-container" : ""}`}
         data-scanlines={String(scanlines)}
       >
         {isNasa && state.filePath && (
@@ -137,15 +137,18 @@ function AppContent() {
         )}
         {/* Prose darken: radial gradient behind the text column for contrast */}
         {isNasa && cosmicEnabled && state.filePath && <div className="cosmic-prose-vignette" />}
-        {!state.filePath ? (
-          emptyState
-        ) : (
-          <MarkdownEditor
-            ref={editorRef}
-            content={state.content}
-            onContentChange={handleContentChange}
-          />
-        )}
+        {/* Inner scroll wrapper: keeps the backdrop fixed while only the content scrolls */}
+        <div className="absolute inset-0 overflow-y-auto">
+          {!state.filePath ? (
+            emptyState
+          ) : (
+            <MarkdownEditor
+              ref={editorRef}
+              content={state.content}
+              onContentChange={handleContentChange}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

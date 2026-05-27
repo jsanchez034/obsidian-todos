@@ -115,25 +115,32 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
 
+    const isLanded = state.phase === "LANDED";
     const isWarp = state.phase === "WARP_STREAK";
     const isApproach = state.phase === "FINAL_APPROACH";
-
-    ctx.fillStyle = "#000010";
-    ctx.fillRect(0, 0, w, h);
 
     const dt = lastFrameRef.current ? now - lastFrameRef.current : 16;
     lastFrameRef.current = now;
 
-    const cx = w / 2;
-    const cy = h / 2;
+    if (isLanded) {
+      // In LANDED, canvas is transparent so LandedVista (behind in DOM) shows through.
+      // Only confetti particles are drawn on the canvas in this phase.
+      ctx.clearRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#000010";
+      ctx.fillRect(0, 0, w, h);
 
-    starsRef.current = starsRef.current.map((star) => {
-      const next = stepStar(star, dt, isWarp || isApproach);
-      drawStar(ctx, next, cx, cy, w, h, isWarp || isApproach);
-      return next;
-    });
+      const cx = w / 2;
+      const cy = h * 0.42; // match drawPlanet's center so warp streaks radiate from the planet
 
-    drawPlanet(ctx, w, h, state.filepath, state.progress, state.phase);
+      starsRef.current = starsRef.current.map((star) => {
+        const next = stepStar(star, dt, isWarp || isApproach);
+        drawStar(ctx, next, cx, cy, w, h, isWarp || isApproach);
+        return next;
+      });
+
+      drawPlanet(ctx, w, h, state.filepath, state.progress, state.phase);
+    }
 
     // Step and draw confetti particles (only present during LANDED entry from animation)
     if (confettiRef.current.length > 0) {
@@ -271,7 +278,9 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
         const { hue } = hashPlanet(cosmicState.filepath);
         // Spawn at rocket position in the LandedVista (approximately center, 65% down)
         confettiRef.current = spawnConfetti({ x: w * 0.5, y: h * 0.65 }, hue);
-        // Start rAF loop to animate confetti
+        // Reset frame timer — pixel-wipe CSS animation takes ~600ms; without this,
+        // the first drawFrame would see dt≈600ms and blast all particles off-screen.
+        lastFrameRef.current = 0;
         drawFrame(performance.now(), cosmicState);
       }
     } else {
@@ -297,14 +306,21 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
     const ctx = canvas.getContext("2d");
     if (ctx) ctx.scale(dpr, dpr);
 
+    // Draw immediately after sizing so the initial IDLE phase shows the planet.
+    // Without this, the phase-change effect (which runs before this effect on mount)
+    // would draw to a 0×0 canvas and nothing would appear until the first checkbox tick.
+    drawFrame(performance.now(), cosmicStateRef.current);
+
     return stopLoop;
-  }, [filepath, stopLoop]);
+  }, [filepath, stopLoop, drawFrame]);
 
   const { phase } = cosmicState;
 
   return (
     <div
       data-testid="cosmic-backdrop"
+      className="cosmic-backdrop"
+      data-phase={phase}
       style={{
         position: "absolute",
         inset: 0,
@@ -313,12 +329,21 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
         overflow: "hidden",
       }}
     >
+      {/* LandedVista renders first (behind canvas). The canvas is transparent in
+          LANDED phase so the alien-surface scene shows through, while confetti
+          drawn on the canvas floats in front of it. */}
+      {phase === "LANDED" && (
+        <LandedVista
+          planetAttrs={hashPlanet(cosmicState.filepath)}
+          fromAnimation={cosmicState.fromAnimation}
+        />
+      )}
       <canvas
         ref={canvasRef}
         data-testid="cosmic-canvas"
         data-progress={`${progress.checked}/${progress.total}`}
         data-phase={phase}
-        style={{ display: "block", width: "100%", height: "100%" }}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       />
       <PixelWipe
         active={phase === "PIXEL_WIPE"}
@@ -376,7 +401,6 @@ function CosmicCanvas({ filepath, progress, ambientDrift }: CosmicCanvasProps) {
           />
         </svg>
       )}
-      {phase === "LANDED" && <LandedVista planetAttrs={hashPlanet(cosmicState.filepath)} />}
     </div>
   );
 }

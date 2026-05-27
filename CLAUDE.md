@@ -26,3 +26,9 @@ Add shared shadcn/ui component: `npx shadcn@latest add <component> -c packages/u
 
 - [Architecture](docs/architecture.md) — apps, packages, RPC, state management
 - [Testing](docs/testing.md) — conventions, mocking, per-workspace approach
+
+## Subagent Model Strategy
+
+- haiku → trivial (grep, glob, find file, simple reads)
+- sonnet → simple (docs, unit tests, code review, planning)
+- opus → only for complex implementation requiring deep reasoning
