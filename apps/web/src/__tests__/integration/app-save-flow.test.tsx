@@ -80,10 +80,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Dynamic import so mocks are applied before module loads
+// Dynamic import so mocks are applied before module loads.
+// Wrapping render in act(async) drains the getConfig() promise so state updates
+// from useAppConfig settle before each test body runs.
 async function renderApp() {
   const { App } = await import("@/app");
-  return render(<App />);
+  let result!: ReturnType<typeof render>;
+  await act(async () => {
+    result = render(<App />);
+  });
+  return result;
 }
 
 describe("App save flow", () => {

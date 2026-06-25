@@ -120,9 +120,13 @@ describe("CosmicBackdrop rAF lifecycle", () => {
       );
     });
 
-    // Advance time past the warp duration (600ms) and flush many frames
-    vi.advanceTimersByTime(700);
-    flushRaf(10);
+    // Advance time past the warp duration (600ms) and flush many frames.
+    // Wrapped in act so the WARP_END dispatch (triggered from the RAF expiry
+    // callback) is processed inside React's batching context.
+    await act(async () => {
+      vi.advanceTimersByTime(700);
+      flushRaf(10);
+    });
 
     // After warp expires, loop should stop
     expect(rafCallbacks.size).toBe(0);
