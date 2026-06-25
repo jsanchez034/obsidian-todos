@@ -7,7 +7,9 @@ import { FileToolbar } from "@/components/file-toolbar";
 import { MarkdownEditor, type MarkdownEditorMethods } from "@/components/markdown-editor";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { TitleBar } from "@/components/title-bar";
+import { useAppConfig } from "@/hooks/use-app-config";
 import { useElectrobunRpc } from "@/hooks/use-electrobun-rpc";
+import { useFileSubscriptions } from "@/hooks/use-file-subscriptions";
 import { type FileState, useFileState } from "@/hooks/use-file-state";
 import { parseTaskProgress } from "@/lib/cosmic-progress/parse-task-progress";
 
@@ -59,50 +61,9 @@ function AppContent() {
     return () => document.removeEventListener("keydown", handler);
   }, [performSave]);
 
-  // Load config from desktop on mount — applies theme default, scanlines, cosmicProgress
-  useEffect(() => {
-    rpc.getConfig().then((config) => {
-      if (config.theme !== undefined) setTheme(config.theme);
-      setScanlines(config.scanlines ?? false);
-      setCosmicEnabled(config.cosmicProgress?.enabled ?? false);
-      setAmbientDrift(config.cosmicProgress?.ambientDrift ?? true);
-    });
-  }, [rpc, setScanlines, setTheme]);
+  useAppConfig(rpc, { setTheme, setScanlines, setCosmicEnabled, setAmbientDrift });
 
-  // Subscribe to live config changes from desktop
-  useEffect(() => {
-    return rpc.subscribe(
-      "configChanged",
-      (data: {
-        theme?: string;
-        scanlines: boolean;
-        cosmicProgress?: { enabled: boolean; ambientDrift: boolean };
-      }) => {
-        if (data.theme !== undefined) setTheme(data.theme);
-        setScanlines(data.scanlines ?? false);
-        setCosmicEnabled(data.cosmicProgress?.enabled ?? false);
-        setAmbientDrift(data.cosmicProgress?.ambientDrift ?? true);
-      },
-    );
-  }, [rpc, setScanlines, setTheme]);
-
-  // Subscribe to file opened from tray menu
-  useEffect(() => {
-    return rpc.subscribe("fileOpened", (data: { path: string; content: string }) => {
-      setFile(data.path, data.content);
-      editorRef.current?.setMarkdown(data.content);
-    });
-  }, [rpc, setFile]);
-
-  // Subscribe to external file changes
-  useEffect(() => {
-    return rpc.subscribe("fileChanged", (data: { path: string; content: string }) => {
-      if (!stateRef.current.isDirty) {
-        setFile(data.path, data.content);
-        editorRef.current?.setMarkdown(data.content);
-      }
-    });
-  }, [rpc, setFile]);
+  useFileSubscriptions({ rpc, setFile, editorRef, stateRef });
 
   const isNasa = theme === "nasa";
 
