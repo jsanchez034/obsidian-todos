@@ -52,6 +52,10 @@
 .nasa-editor .prose {
   font-family: "IBM Plex Mono", monospace;
   color: var(--foreground);
+  /* Dark halo per-glyph for legibility against the animated backdrop */
+  text-shadow:
+    0 0 8px rgba(0, 0, 0, 0.95),
+    0 1px 3px rgba(0, 0, 0, 0.9);
 
   /* Headings — amber */
   & h1,
@@ -112,6 +116,99 @@
   }
 }
 
+/* Cosmic backdrop — pixel-wipe diagonal sweep animation.
+   A sheared parallelogram sweeps from left to right at an angle,
+   revealing the black backdrop diagonally across the frame. */
+@keyframes cosmic-pixel-wipe {
+  0% {
+    clip-path: polygon(-35% 0%, -5% 0%, -20% 100%, -50% 100%);
+    background: #000010;
+  }
+  100% {
+    clip-path: polygon(-5% 0%, 125% 0%, 110% 100%, -20% 100%);
+    background: #000010;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cosmic-pixel-wipe {
+    0% {
+      opacity: 1;
+      background: #000010;
+    }
+    100% {
+      opacity: 0;
+      background: #000010;
+    }
+  }
+}
+
+/* Cosmic backdrop — reduced-motion crossfade (200ms fade-to-black) */
+@keyframes cosmic-crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* LandedVista — rocket resting position (CSS controls transform; no SVG attribute) */
+[data-testid="vista-rocket"] {
+  transform: translate(290px, 555px);
+}
+
+/* LandedVista — rocket descends from sky when landing via animation sequence */
+@keyframes vista-rocket-descend {
+  0% {
+    transform: translate(290px, 275px);
+    opacity: 0.7;
+  }
+  70% {
+    transform: translate(290px, 563px);
+  }
+  85% {
+    transform: translate(290px, 551px);
+  }
+  100% {
+    transform: translate(290px, 555px);
+    opacity: 1;
+  }
+}
+
+.vista-rocket-landing {
+  animation: vista-rocket-descend 1.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vista-rocket-landing {
+    animation: none;
+    transform: translate(290px, 555px);
+  }
+}
+
+/* NASA cosmic backdrop — soft ambient radial darken for cinematic framing.
+   Text contrast is handled by text-shadow on .prose; the vignette is atmosphere only. */
+.nasa-editor-container .cosmic-prose-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 400ms ease;
+  background: radial-gradient(
+    ellipse 65% 100% at 50% 50%,
+    oklch(0 0 0 / 0.5) 0%,
+    oklch(0 0 0 / 0.25) 50%,
+    transparent 100%
+  );
+}
+
+/* Fade vignette during animation phases so warp streaks and approach zoom are visible */
+.cosmic-backdrop[data-phase="WARP_STREAK"] ~ .cosmic-prose-vignette,
+.cosmic-backdrop[data-phase="FINAL_APPROACH"] ~ .cosmic-prose-vignette {
+  opacity: 0.15;
+}
+
 /* TipTap task lists — strip bullets, inline checkbox + content, theme the input */
 .prose ul[data-type="taskList"] {
   list-style: none;
@@ -155,4 +252,9 @@
 
 .nasa-editor .prose ul[data-type="taskList"] input[type="checkbox"] {
   accent-color: oklch(0.85 0.25 142);
+}
+
+.prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  opacity: 0.75;
+  text-decoration: line-through;
 }

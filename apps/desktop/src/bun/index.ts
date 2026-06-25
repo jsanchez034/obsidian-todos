@@ -136,7 +136,11 @@ const rpc = BrowserView.defineRPC<AppRPCSchema>({
       },
       getConfig: async () => {
         const config = await loadConfig(CONFIG_PATH);
-        return { theme: config.theme, scanlines: config.scanlines };
+        return {
+          theme: config.theme,
+          scanlines: config.scanlines,
+          cosmicProgress: config.cosmicProgress,
+        };
       },
       closeWindow: async () => {
         if (!popupWindow) return false;
@@ -493,6 +497,7 @@ watch(CONFIG_PATH, { persistent: false }, () => {
       popupWindow.webview.rpc!.send.configChanged({
         theme: config.theme,
         scanlines: config.scanlines,
+        cosmicProgress: config.cosmicProgress,
       });
     }
   }, 300);

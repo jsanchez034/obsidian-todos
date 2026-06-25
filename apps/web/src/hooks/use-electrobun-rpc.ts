@@ -5,7 +5,11 @@ export interface RpcClient {
   openFile: () => Promise<{ path: string; content: string } | null>;
   readFile: (path: string) => Promise<string>;
   saveFile: (path: string, content: string) => Promise<boolean>;
-  getConfig: () => Promise<{ theme?: AppTheme; scanlines: boolean }>;
+  getConfig: () => Promise<{
+    theme?: AppTheme;
+    scanlines: boolean;
+    cosmicProgress?: { enabled: boolean; ambientDrift: boolean };
+  }>;
   closeWindow: () => Promise<boolean>;
   setWindowFrame: (frame: FrameRect) => Promise<boolean>;
   setWindowFullScreen: (value: boolean) => Promise<boolean>;
