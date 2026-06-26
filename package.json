@@ -27,6 +27,7 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
+    "build-open-mac": "turbo build && open apps/desktop/build/dev-macos-x64/obsidian-todos-dev.app",
     "test": "turbo test",
     "check-types": "turbo check-types",
     "dev:web": "turbo -F web dev",
@@ -45,7 +46,7 @@
     "@vitest/coverage-v8": "^3.2.1",
     "oxfmt": "^0.26.0",
     "oxlint": "^1.41.0",
-    "turbo": "^2.9.6",
+    "turbo": "^2.10.0",
     "typescript": "^5",
     "vitest": "^3.2.1"
   },

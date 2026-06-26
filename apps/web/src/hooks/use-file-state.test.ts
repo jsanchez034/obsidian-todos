@@ -123,12 +123,16 @@ describe("useFileState", () => {
 
     const { result } = renderHook(() => useFileState(rpc));
 
-    await vi.waitFor(() => {
-      expect(readFile).toHaveBeenCalledWith("/file.md");
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(readFile).toHaveBeenCalledWith("/file.md");
+      });
     });
 
-    await vi.waitFor(() => {
-      expect(result.current.state.content).toBe("fresh from disk");
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(result.current.state.content).toBe("fresh from disk");
+      });
     });
   });
 });

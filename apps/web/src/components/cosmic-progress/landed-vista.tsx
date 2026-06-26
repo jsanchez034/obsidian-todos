@@ -1,4 +1,4 @@
-import type { PlanetAttrs } from "@/lib/cosmic-progress/hash-planet";
+import type { PlanetAttrs } from "@/components/cosmic-progress/utils/hash-planet";
 
 export interface LandedVistaProps {
   planetAttrs: PlanetAttrs;
@@ -121,10 +121,7 @@ export function LandedVista({ planetAttrs, fromAnimation = false }: LandedVistaP
       {/* Positioned on foreground rocks, center of frame.
           CSS controls the transform (not the SVG attribute) so the landing
           animation can drive both X and Y without attribute conflicts. */}
-      <g
-        data-testid="vista-rocket"
-        className={fromAnimation ? "vista-rocket-landing" : undefined}
-      >
+      <g data-testid="vista-rocket" className={fromAnimation ? "vista-rocket-landing" : undefined}>
         {/* Engine bell */}
         <path d="M-12,90 Q-16,100 16,100 Q12,90 12,90 Z" fill={rocketAccent} />
         {/* Exhaust flame (small — parked) */}
