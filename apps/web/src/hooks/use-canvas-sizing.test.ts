@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { initialCosmicState } from "@/lib/cosmic-progress/state-machine";
+import { initialCosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 import { useCanvasSizing } from "./use-canvas-sizing";
 

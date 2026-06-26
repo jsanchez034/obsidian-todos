@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_CONFETTI } from "@/lib/cosmic-progress/confetti";
-import { initialCosmicState } from "@/lib/cosmic-progress/state-machine";
+import { MAX_CONFETTI } from "@/components/cosmic-progress/utils/confetti";
+import { initialCosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 import { useCosmicProgressSync } from "./use-cosmic-progress-sync";
 
@@ -33,8 +33,12 @@ function makeProps({
     cosmicState,
     dispatch: vi.fn(),
     canvasRef: { current: null } as React.RefObject<HTMLCanvasElement | null>,
-    starsRef: { current: [] } as React.MutableRefObject<import("@/lib/cosmic-progress/star-field").Star[]>,
-    confettiRef: { current: [] } as React.MutableRefObject<import("@/lib/cosmic-progress/confetti").Particle[]>,
+    starsRef: { current: [] } as React.MutableRefObject<
+      import("@/components/cosmic-progress/utils/star-field").Star[]
+    >,
+    confettiRef: { current: [] } as React.MutableRefObject<
+      import("@/components/cosmic-progress/utils/confetti").Particle[]
+    >,
     lastFrameRef: { current: 0 } as React.MutableRefObject<number>,
     celebratedRef: { current: celebrated } as React.MutableRefObject<Set<string>>,
     drawFrame: vi.fn(),

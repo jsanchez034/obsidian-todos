@@ -11,7 +11,7 @@ import { useAppConfig } from "@/hooks/use-app-config";
 import { useElectrobunRpc } from "@/hooks/use-electrobun-rpc";
 import { useFileSubscriptions } from "@/hooks/use-file-subscriptions";
 import { type FileState, useFileState } from "@/hooks/use-file-state";
-import { parseTaskProgress } from "@/lib/cosmic-progress/parse-task-progress";
+import { parseTaskProgress } from "@/components/cosmic-progress/utils/parse-task-progress";
 
 function AppContent() {
   const rpc = useElectrobunRpc();

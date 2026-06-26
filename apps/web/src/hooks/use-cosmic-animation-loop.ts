@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import type { CosmicEvent, CosmicState } from "@/lib/cosmic-progress/state-machine";
+import type { CosmicEvent, CosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 const WARP_DURATION_MS = 600;
 const APPROACH_DURATION_MS = 1200;

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { initialCosmicState } from "@/lib/cosmic-progress/state-machine";
+import { initialCosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 import { useCosmicAnimationLoop } from "./use-cosmic-animation-loop";
 
@@ -33,11 +33,13 @@ function flushRaf(count = 1) {
 
 // ─── Hook test harness ────────────────────────────────────────────────────────
 
-function makeProps(overrides: {
-  phase?: string;
-  ambientDrift?: boolean;
-  prefersReducedMotion?: boolean;
-} = {}) {
+function makeProps(
+  overrides: {
+    phase?: string;
+    ambientDrift?: boolean;
+    prefersReducedMotion?: boolean;
+  } = {},
+) {
   const filepath = "/test/notes.md";
   const progress = { checked: 0, total: 3 };
   const celebrated = new Set<string>();

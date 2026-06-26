@@ -27,6 +27,7 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
+    "build-open-mac": "turbo build && open apps/desktop/build/dev-macos-x64/obsidian-todos-dev.app",
     "test": "turbo test",
     "check-types": "turbo check-types",
     "dev:web": "turbo -F web dev",

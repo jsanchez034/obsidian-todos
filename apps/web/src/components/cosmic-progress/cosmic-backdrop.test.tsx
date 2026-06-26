@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_CONFETTI } from "@/lib/cosmic-progress/confetti";
-import { MAX_STARS } from "@/lib/cosmic-progress/star-field";
+import { MAX_CONFETTI } from "@/components/cosmic-progress/utils/confetti";
+import { MAX_STARS } from "@/components/cosmic-progress/utils/star-field";
 
 import { CosmicBackdrop } from "./cosmic-backdrop";
 

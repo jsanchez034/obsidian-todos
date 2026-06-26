@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import type { CosmicState } from "@/lib/cosmic-progress/state-machine";
+import type { CosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 interface UseCanvasSizingOptions {
   filepath: string;

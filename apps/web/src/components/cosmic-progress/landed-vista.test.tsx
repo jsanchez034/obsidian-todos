@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
+import { hashPlanet } from "@/components/cosmic-progress/utils/hash-planet";
 
 import { LandedVista } from "./landed-vista";
 

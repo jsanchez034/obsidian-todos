@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
-import { spawnConfetti, type Particle } from "@/lib/cosmic-progress/confetti";
-import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
-import { initStars, type Star } from "@/lib/cosmic-progress/star-field";
-import type { CosmicEvent, CosmicState } from "@/lib/cosmic-progress/state-machine";
+import { spawnConfetti, type Particle } from "@/components/cosmic-progress/utils/confetti";
+import { hashPlanet } from "@/components/cosmic-progress/utils/hash-planet";
+import { initStars, type Star } from "@/components/cosmic-progress/utils/star-field";
+import type { CosmicEvent, CosmicState } from "@/components/cosmic-progress/utils/state-machine";
 
 const STAR_COUNT = 100;
 

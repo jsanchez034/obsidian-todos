@@ -4,19 +4,23 @@ import { useCanvasSizing } from "@/hooks/use-canvas-sizing";
 import { useCosmicAnimationLoop } from "@/hooks/use-cosmic-animation-loop";
 import { useCosmicProgressSync } from "@/hooks/use-cosmic-progress-sync";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import type { Particle } from "@/lib/cosmic-progress/confetti";
-import { stepConfetti } from "@/lib/cosmic-progress/confetti";
-import { drawConfettiParticle, drawPlanet, drawStar } from "@/lib/cosmic-progress/canvas-drawing";
-import { initStars, stepStar, type Star } from "@/lib/cosmic-progress/star-field";
+import type { Particle } from "@/components/cosmic-progress/utils/confetti";
+import { stepConfetti } from "@/components/cosmic-progress/utils/confetti";
+import {
+  drawConfettiParticle,
+  drawPlanet,
+  drawStar,
+} from "@/components/cosmic-progress/utils/canvas-drawing";
+import { initStars, stepStar, type Star } from "@/components/cosmic-progress/utils/star-field";
 import {
   cosmicReducer,
   initialCosmicState,
   type CosmicState,
-} from "@/lib/cosmic-progress/state-machine";
+} from "@/components/cosmic-progress/utils/state-machine";
 import { CosmicCrossfade } from "./cosmic-crossfade";
 import { LandedVista } from "./landed-vista";
 import { PixelWipe } from "./pixel-wipe";
-import { hashPlanet } from "@/lib/cosmic-progress/hash-planet";
+import { hashPlanet } from "@/components/cosmic-progress/utils/hash-planet";
 
 export type CosmicTheme = "light" | "dark" | "nasa" | string;
 
