@@ -28,8 +28,10 @@ const canvasCtxStub = {
   globalAlpha: 1,
 } as unknown as CanvasRenderingContext2D;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(HTMLCanvasElement.prototype as any).getContext = () => canvasCtxStub;
+HTMLCanvasElement.prototype.getContext = ((
+  _contexttype: string,
+  _contextAttributes?: CanvasRenderingContext2DSettings,
+) => canvasCtxStub) as typeof HTMLCanvasElement.prototype.getContext;
 
 // @base-ui/react requires PointerEvent which jsdom doesn't provide
 if (typeof globalThis.PointerEvent === "undefined") {
